@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+    <meta charset="UTF-8">
+    <title>Kasahistory</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: Arial, sans-serif;
+            color: white;
+            flex-direction: column;
+        }
+        canvas {
+            background-color: #fff;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        #info {
+            margin-bottom: 10px;
+            font-size: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="info">Kasahistory — გამოიყენე ისრები მოძრაობისთვის, Space ასახტომად</div>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// თამაშის ცვლადები
+let currentLevel = 1;
+let won = false;
+
+// კახა (მოთამაშე)
+const player = {
+    x: 50,
+    y: 500,
+    width: 40,
+    height: 50,
+    velX: 0,
+    velY: 0,
+    speed: 5,
+    jumping: false,
+    grounded: false
+};
+
+// შავგრემანი გოგონა
+const girl = {
+    x: 720,
+    y: 505,
+    width: 35,
+    height: 45
+};
+
+// ტურების კონფიგურაცია
+let platforms = [];
+let hazards = [];
+
+function loadLevel(level) {
+    platforms = [
+        { x: 0, y: 550, width: 800, height: 50 } // მიწა
+    ];
+    hazards = [];
+
+    if (level === 1) {
+        hazards.push({ x: 300, y: 520, width: 40, height: 30 });
+        hazards.push({ x: 550, y: 520, width: 40, height: 30 });
+    } else if (level === 2) {
+        platforms.push({ x: 200, y: 430, width: 150, height: 15 });
+        platforms.push({ x: 450, y: 330, width: 150, height: 15 });
+        hazards.push({ x: 250, y: 520, width: 50, height: 30 });
+        hazards.push({ x: 500, y: 520, width: 150, height: 30 });
+    } else if (level === 3) {
+        platforms.push({ x: 150, y: 450, width: 120, height: 15 });
+        platforms.push({ x: 350, y: 350, width: 120, height: 15 });
+        platforms.push({ x: 550, y: 430, width: 120, height: 15 });
+        hazards.push({ x: 300, y: 520, width: 60, height: 30 });
+        hazards.push({ x: 400, y: 320, width: 30, height: 30 });
+    }
+}
+
+loadLevel(currentLevel);
+
+// მართვა
+const keys = {};
+window.addEventListener("keydown", e => keys[e.code] = true);
+window.addEventListener("keyup", e => keys[e.code] = false);
+
+function update() {
+    if (won) return;
+
+    // მოძრაობა მარჯვნივ/მარცხნივ
+    if (keys["ArrowRight"]) player.velX = player.speed;
+    else if (keys["ArrowLeft"]) player.velX = -player.speed;
+    else player.velX = 0;
+
+    // ახტომა
+    if (keys["Space"] && !player.jumping && player.grounded) {
+        player.velY = -15;
+        player.jumping = true;
+        player.grounded = false;
+    }
+
+    // გრავიტაცია
+    player.velY += 0.8;
+
+    player.x += player.velX;
+    player.y += player.velY;
+
+    // საზღვრებიდან გადასვლა
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.width > 800) player.x = 800 - player.width;
+
+    player.grounded = false;
+
+    // პლატფორმებთან შეჯახება (ფიზიკა)
+    for (let plat of platforms) {
+        if (player.x < plat.x + plat.width &&
+            player.x + player.width > plat.x &&
+            player.y < plat.y + plat.height &&
+            player.y + player.height > plat.y) {
+
+            // მიწაზე დგომა
+            if (player.velY > 0 && player.y + player.height - player.velY <= plat.y) {
+                player.y = plat.y - player.height;
+                player.velY = 0;
+                player.jumping = false;
+                player.grounded = true;
+            }
+        }
+    }
+
+    // ბარიერებთან შეჯახება (სიკვდილი და თავიდან დაწყება)
+    for (let haz of hazards) {
+        if (player.x < haz.x + haz.width &&
+            player.x + player.width > haz.x &&
+            player.y < haz.y + haz.height &&
+            player.y + player.height > haz.y) {
+            // რესტარტი ტურის დასაწყისში
+            player.x = 50;
+            player.y = 500;
+            player.velY = 0;
+        }
+    }
+
+    // ტურის გადალახვა (ეკრანის მარჯვენა კიდეზე გასვლა)
+    if (player.x + player.width >= 790 && currentLevel < 3) {
+        currentLevel++;
+        loadLevel(currentLevel);
+        player.x = 50;
+        player.y = 500;
+    }
+
+    // მე-3 ტურში გოგონასთან მიახლოება და ჩახუტება
+    if (currentLevel === 3) {
+        if (player.x < girl.x + girl.width &&
+            player.x + player.width > girl.x &&
+            player.y < girl.y + girl.height &&
+            player.y + player.height > girl.y) {
+            won = true;
+        }
+    }
+}
+
+function draw() {
+    ctx.clearRect(0, 0, 800, 600);
+
+    // ტექსტები (ტური და სათაური)
+    ctx.fillStyle = "black";
+    ctx.font = "24px Arial";
+    ctx.fillText("Level: " + currentLevel, 20, 40);
+    ctx.fillText("Kasahistory", 340, 40);
+
+    // პლატფორმების დახატვა (მწვანე მიწა)
+    ctx.fillStyle = "#2ecc71";
+    for (let plat of platforms) {
+        ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+    }
+
+    // ბარიერების დახატვა (წითელი დაბრკოლებები)
+    ctx.fillStyle = "#e74c3c";
+    for (let haz of hazards) {
+        ctx.fillRect(haz.x, haz.y, haz.width, haz.height);
+    }
+
+    // გოგონას დახატვა (მხოლოდ მე-3 ტურში)
+    if (currentLevel === 3) {
+        // ტანი (ვარდისფერი კაბა)
+        ctx.fillStyle = "#ff69b4";
+        ctx.fillRect(girl.x, girl.y, girl.width, girl.height);
+        // შავი თმა (შავგრემანი)
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(girl.x - 2, girl.y - 5, girl.width + 4, 15);
+        // სახე
+        ctx.fillStyle = "#ffdab9";
+        ctx.beginPath();
+        ctx.arc(girl.x + girl.width/2, girl.y + 12, 6, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // კახას დახატვა (ლურჯი პერსონაჟი)
+    if (!won) {
+        ctx.fillStyle = "#3498db";
+        ctx.fillRect(player.x, player.y, player.width, player.height);
+        // თვალი მიმართულებისთვის
+        ctx.fillStyle = "black";
+        ctx.beginPath();
+        ctx.arc(player.x + 30, player.y + 15, 3, 0, Math.PI * 2);
+        ctx.fill();
+    } else {
+        // ჩახუტების სცენა
+        ctx.fillStyle = "#3498db";
+        ctx.fillRect(girl.x - 10, girl.y, player.width, player.height); // კახა
+        ctx.fillStyle = "#ff69b4";
+        ctx.fillRect(girl.x, girl.y, girl.width, girl.height); // გოგო
+        // შავი თმა გოგოს
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(girl.x - 2, girl.y - 5, girl.width + 4, 15);
+
+        // მოგების ტექსტი
+        ctx.fillStyle = "#ff69b4";
+        ctx.font = "bold 40px Arial";
+        ctx.fillText("You Hugged Her! ❤️", 240, 250);
+        ctx.fillStyle = "#f1c40f";
+        ctx.font = "24px Arial";
+        ctx.fillText("Congratulations! Kasahistory Complete!", 210, 300);
+    }
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
