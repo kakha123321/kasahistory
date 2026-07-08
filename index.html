@@ -2,32 +2,35 @@
 <html lang="ka">
 <head>
     <meta charset="UTF-8">
-    <title>Kasahistory</title>
+    <title>Kasahistory — The Wedding Edition</title>
     <style>
         body {
             margin: 0;
-            background-color: #222;
+            background-color: #ffe6eb;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
-            font-family: Arial, sans-serif;
-            color: white;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            color: #4a4a4a;
             flex-direction: column;
         }
         canvas {
-            background-color: #fff;
-            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            box-shadow: 0 10px 30px rgba(255, 105, 180, 0.4);
+            border-radius: 12px;
         }
         #info {
-            margin-bottom: 10px;
-            font-size: 20px;
+            margin-bottom: 15px;
+            font-size: 22px;
+            font-weight: bold;
+            color: #d147a3;
+            text-shadow: 1px 1px 2px white;
         }
     </style>
 </head>
 <body>
 
-    <div id="info">Kasahistory — გამოიყენე ისრები მოძრაობისთვის, Space ასახტომად</div>
+    <div id="info">💖 Kasahistory — ისრებით იმოძრავე, Space ასახტომად. შეაგროვე გულები! 💖</div>
     <canvas id="gameCanvas" width="800" height="600"></canvas>
 
 <script>
@@ -37,52 +40,115 @@ const ctx = canvas.getContext("2d");
 // თამაშის ცვლადები
 let currentLevel = 1;
 let won = false;
+let gameOver = false;
+let score = 0;
+let animTimer = 0;
+let confetti = [];
 
 // კახა (მოთამაშე)
 const player = {
     x: 50,
-    y: 500,
-    width: 40,
-    height: 50,
+    y: 490,
+    width: 30,
+    height: 60,
     velX: 0,
     velY: 0,
-    speed: 5,
+    speed: 5.5,
     jumping: false,
-    grounded: false
+    grounded: false,
+    lives: 5,
+    direction: "right"
 };
 
 // შავგრემანი გოგონა
 const girl = {
     x: 720,
-    y: 505,
-    width: 35,
-    height: 45
+    y: 495,
+    width: 30,
+    height: 55
 };
 
-// ტურების კონფიგურაცია
 let platforms = [];
 let hazards = [];
+let coins = [];
+
+const levelBackgrounds = {
+    1: "#ffffff", 2: "#fff0f5", 3: "#ffe4e1", 4: "#ffdab9", 5: "#f0fff0",
+    6: "#f0ffff", 7: "#f0f8ff", 8: "#e6e6fa", 9: "#fff5ee", 10: "#fdf5e6",
+    11: "#faf0e6", 12: "#fffaf0", 13: "#f5fffa", 14: "#fafff0", 15: "#ffe4b5"
+};
 
 function loadLevel(level) {
-    platforms = [
-        { x: 0, y: 550, width: 800, height: 50 } // მიწა
-    ];
+    platforms = [{ x: 0, y: 550, width: 800, height: 50 }];
     hazards = [];
+    coins = [];
 
+    // 15 ტურის სტრუქტურა
     if (level === 1) {
-        hazards.push({ x: 300, y: 520, width: 40, height: 30 });
-        hazards.push({ x: 550, y: 520, width: 40, height: 30 });
+        hazards.push({ x: 350, y: 520, width: 40, height: 30, isMoving: false });
+        coins.push({ x: 360, y: 450 });
     } else if (level === 2) {
-        platforms.push({ x: 200, y: 430, width: 150, height: 15 });
-        platforms.push({ x: 450, y: 330, width: 150, height: 15 });
-        hazards.push({ x: 250, y: 520, width: 50, height: 30 });
-        hazards.push({ x: 500, y: 520, width: 150, height: 30 });
+        platforms.push({ x: 300, y: 420, width: 200, height: 15 });
+        hazards.push({ x: 380, y: 520, width: 50, height: 30, isMoving: false });
+        coins.push({ x: 390, y: 360 });
     } else if (level === 3) {
+        hazards.push({ x: 400, y: 520, width: 40, height: 30, isMoving: true, speed: 2, minX: 250, maxX: 600 });
+        coins.push({ x: 420, y: 450 });
+    } else if (level === 4) {
+        platforms.push({ x: 200, y: 440, width: 150, height: 15 });
+        platforms.push({ x: 450, y: 340, width: 150, height: 15 });
+        hazards.push({ x: 250, y: 520, width: 40, height: 30, isMoving: false });
+        coins.push({ x: 260, y: 390 }, { x: 510, y: 290 });
+    } else if (level === 5) {
+        hazards.push({ x: 300, y: 520, width: 50, height: 30, isMoving: true, speed: 3.5, minX: 200, maxX: 650 });
+        coins.push({ x: 450, y: 440 });
+    } else if (level === 6) {
         platforms.push({ x: 150, y: 450, width: 120, height: 15 });
         platforms.push({ x: 350, y: 350, width: 120, height: 15 });
-        platforms.push({ x: 550, y: 430, width: 120, height: 15 });
-        hazards.push({ x: 300, y: 520, width: 60, height: 30 });
-        hazards.push({ x: 400, y: 320, width: 30, height: 30 });
+        platforms.push({ x: 550, y: 250, width: 120, height: 15 });
+        hazards.push({ x: 300, y: 520, width: 60, height: 30, isMoving: false });
+        coins.push({ x: 400, y: 300 });
+    } else if (level === 7) {
+        hazards.push({ x: 250, y: 520, width: 40, height: 30, isMoving: true, speed: 2.5, minX: 150, maxX: 400 });
+        hazards.push({ x: 500, y: 520, width: 40, height: 30, isMoving: true, speed: -2.5, minX: 450, maxX: 700 });
+        coins.push({ x: 400, y: 430 });
+    } else if (level === 8) {
+        // ბარიერები სრულად წაშლილია მე-8 ტურიდან!
+        platforms.push({ x: 200, y: 400, width: 400, height: 15 });
+        coins.push({ x: 250, y: 340 }, { x: 530, y: 340 });
+    } else if (level === 9) {
+        hazards.push({ x: 300, y: 520, width: 40, height: 30, isMoving: true, speed: 4.5, minX: 200, maxX: 680 });
+        coins.push({ x: 480, y: 420 });
+    } else if (level === 10) {
+        platforms.push({ x: 150, y: 430, width: 150, height: 15 });
+        platforms.push({ x: 450, y: 430, width: 150, height: 15 });
+        hazards.push({ x: 350, y: 520, width: 80, height: 30, isMoving: false });
+        coins.push({ x: 210, y: 370 }, { x: 510, y: 370 });
+    } else if (level === 11) {
+        platforms.push({ x: 100, y: 450, width: 100, height: 15 });
+        platforms.push({ x: 300, y: 350, width: 100, height: 15 });
+        platforms.push({ x: 500, y: 250, width: 100, height: 15 });
+        hazards.push({ x: 250, y: 520, width: 40, height: 30, isMoving: true, speed: 3, minX: 200, maxX: 550 });
+        coins.push({ x: 340, y: 300 });
+    } else if (level === 12) {
+        hazards.push({ x: 400, y: 520, width: 120, height: 30, isMoving: false });
+        platforms.push({ x: 350, y: 380, width: 200, height: 15 });
+        coins.push({ x: 440, y: 320 });
+    } else if (level === 13) {
+        platforms.push({ x: 200, y: 420, width: 150, height: 15 });
+        platforms.push({ x: 450, y: 420, width: 150, height: 15 });
+        hazards.push({ x: 220, y: 390, width: 40, height: 30, isMoving: false });
+        hazards.push({ x: 500, y: 520, width: 60, height: 30, isMoving: true, speed: 4, minX: 380, maxX: 700 });
+        coins.push({ x: 510, y: 360 });
+    } else if (level === 14) {
+        platforms.push({ x: 150, y: 460, width: 500, height: 15 });
+        hazards.push({ x: 250, y: 430, width: 40, height: 30, isMoving: true, speed: 3, minX: 180, maxX: 600 });
+        hazards.push({ x: 400, y: 520, width: 50, height: 30, isMoving: false });
+        coins.push({ x: 420, y: 390 });
+    } else if (level === 15) {
+        platforms.push({ x: 300, y: 420, width: 200, height: 15 });
+        hazards.push({ x: 380, y: 520, width: 50, height: 30, isMoving: false });
+        coins.push({ x: 390, y: 350 });
     }
 }
 
@@ -93,151 +159,243 @@ const keys = {};
 window.addEventListener("keydown", e => keys[e.code] = true);
 window.addEventListener("keyup", e => keys[e.code] = false);
 
+function resetGame() {
+    currentLevel = 1; won = false; gameOver = false; score = 0; confetti = [];
+    player.lives = 5; player.x = 50; player.y = 490; player.velX = 0; player.velY = 0;
+    loadLevel(currentLevel);
+}
+
+function initConfetti() {
+    for (let i = 0; i < 100; i++) {
+        confetti.push({
+            x: Math.random() * 800,
+            y: Math.random() * -600,
+            size: Math.random() * 6 + 4,
+            color: `hsl(${Math.random() * 360}, 100%, 60%)`,
+            speed: Math.random() * 3 + 2,
+            angle: Math.random() * 2
+        });
+    }
+}
+
 function update() {
-    if (won) return;
+    if (won || gameOver) {
+        if (keys["KeyR"]) resetGame();
+        if (won && confetti.length === 0) initConfetti();
 
-    // მოძრაობა მარჯვნივ/მარცხნივ
-    if (keys["ArrowRight"]) player.velX = player.speed;
-    else if (keys["ArrowLeft"]) player.velX = -player.speed;
-    else player.velX = 0;
-
-    // ახტომა
-    if (keys["Space"] && !player.jumping && player.grounded) {
-        player.velY = -15;
-        player.jumping = true;
-        player.grounded = false;
+        for (let p of confetti) {
+            p.y += p.speed;
+            p.x += Math.sin(p.angle) * 1;
+            p.angle += 0.05;
+            if (p.y > 600) p.y = -20;
+        }
+        return;
     }
 
-    // გრავიტაცია
-    player.velY += 0.8;
+    if (keys["ArrowRight"]) { player.velX = player.speed; player.direction = "right"; animTimer += 0.2; }
+    else if (keys["ArrowLeft"]) { player.velX = -player.speed; player.direction = "left"; animTimer += 0.2; }
+    else { player.velX = 0; }
 
+    if (keys["Space"] && !player.jumping && player.grounded) {
+        player.velY = -15; player.jumping = true; player.grounded = false;
+    }
+
+    player.velY += 0.8;
     player.x += player.velX;
     player.y += player.velY;
 
-    // საზღვრებიდან გადასვლა
     if (player.x < 0) player.x = 0;
     if (player.x + player.width > 800) player.x = 800 - player.width;
 
     player.grounded = false;
 
-    // პლატფორმებთან შეჯახება (ფიზიკა)
     for (let plat of platforms) {
-        if (player.x < plat.x + plat.width &&
-            player.x + player.width > plat.x &&
-            player.y < plat.y + plat.height &&
-            player.y + player.height > plat.y) {
-
-            // მიწაზე დგომა
+        if (player.x < plat.x + plat.width && player.x + player.width > plat.x &&
+            player.y < plat.y + plat.height && player.y + player.height > plat.y) {
             if (player.velY > 0 && player.y + player.height - player.velY <= plat.y) {
-                player.y = plat.y - player.height;
-                player.velY = 0;
-                player.jumping = false;
-                player.grounded = true;
+                player.y = plat.y - player.height; player.velY = 0; player.jumping = false; player.grounded = true;
             }
         }
     }
 
-    // ბარიერებთან შეჯახება (სიკვდილი და თავიდან დაწყება)
     for (let haz of hazards) {
-        if (player.x < haz.x + haz.width &&
-            player.x + player.width > haz.x &&
-            player.y < haz.y + haz.height &&
-            player.y + player.height > haz.y) {
-            // რესტარტი ტურის დასაწყისში
-            player.x = 50;
-            player.y = 500;
-            player.velY = 0;
+        if (haz.isMoving) {
+            haz.x += haz.speed;
+            if (haz.x <= haz.minX || haz.x + haz.width >= haz.maxX) haz.speed = -haz.speed;
+        }
+        if (player.x < haz.x + haz.width && player.x + player.width > haz.x &&
+            player.y < haz.y + haz.height && player.y + player.height > haz.y) {
+            player.lives--;
+            if (player.lives <= 0) gameOver = true;
+            else { player.x = 50; player.y = 490; player.velY = 0; }
         }
     }
 
-    // ტურის გადალახვა (ეკრანის მარჯვენა კიდეზე გასვლა)
-    if (player.x + player.width >= 790 && currentLevel < 3) {
-        currentLevel++;
-        loadLevel(currentLevel);
-        player.x = 50;
-        player.y = 500;
+    for (let coin of coins) {
+        if (!coin.collected && player.x < coin.x + 20 && player.x + player.width > coin.x &&
+            player.y < coin.y + 20 && player.y + player.height > coin.y) {
+            coin.collected = true; score += 10;
+        }
     }
 
-    // მე-3 ტურში გოგონასთან მიახლოება და ჩახუტება
-    if (currentLevel === 3) {
-        if (player.x < girl.x + girl.width &&
-            player.x + player.width > girl.x &&
-            player.y < girl.y + girl.height &&
-            player.y + player.height > girl.y) {
+    if (player.x + player.width >= 790 && currentLevel < 15) {
+        currentLevel++; loadLevel(currentLevel); player.x = 50; player.y = 490;
+    }
+
+    if (currentLevel === 15) {
+        if (player.x < girl.x + girl.width && player.x + player.width > girl.x &&
+            player.y < girl.y + girl.height && player.y + player.height > girl.y) {
             won = true;
         }
     }
 }
 
-function draw() {
-    ctx.clearRect(0, 0, 800, 600);
+function drawHuman(x, y, gender, isWalking, isLeft, clothing) {
+    ctx.fillStyle = "#ffdab9";
+    ctx.beginPath();
+    ctx.arc(x + 15, y + 10, 8, 0, Math.PI * 2);
+    ctx.fill();
 
-    // ტექსტები (ტური და სათაური)
     ctx.fillStyle = "black";
-    ctx.font = "24px Arial";
-    ctx.fillText("Level: " + currentLevel, 20, 40);
-    ctx.fillText("Kasahistory", 340, 40);
+    let eyeOffset = isLeft ? 11 : 19;
+    ctx.beginPath();
+    ctx.arc(x + eyeOffset, y + 9, 1.5, 0, Math.PI * 2);
+    ctx.fill();
 
-    // პლატფორმების დახატვა (მწვანე მიწა)
-    ctx.fillStyle = "#2ecc71";
-    for (let plat of platforms) {
-        ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
-    }
-
-    // ბარიერების დახატვა (წითელი დაბრკოლებები)
-    ctx.fillStyle = "#e74c3c";
-    for (let haz of hazards) {
-        ctx.fillRect(haz.x, haz.y, haz.width, haz.height);
-    }
-
-    // გოგონას დახატვა (მხოლოდ მე-3 ტურში)
-    if (currentLevel === 3) {
-        // ტანი (ვარდისფერი კაბა)
-        ctx.fillStyle = "#ff69b4";
-        ctx.fillRect(girl.x, girl.y, girl.width, girl.height);
-        // შავი თმა (შავგრემანი)
-        ctx.fillStyle = "#000000";
-        ctx.fillRect(girl.x - 2, girl.y - 5, girl.width + 4, 15);
-        // სახე
-        ctx.fillStyle = "#ffdab9";
-        ctx.beginPath();
-        ctx.arc(girl.x + girl.width/2, girl.y + 12, 6, 0, Math.PI * 2);
-        ctx.fill();
-    }
-
-    // კახას დახატვა (ლურჯი პერსონაჟი)
-    if (!won) {
-        ctx.fillStyle = "#3498db";
-        ctx.fillRect(player.x, player.y, player.width, player.height);
-        // თვალი მიმართულებისთვის
-        ctx.fillStyle = "black";
-        ctx.beginPath();
-        ctx.arc(player.x + 30, player.y + 15, 3, 0, Math.PI * 2);
-        ctx.fill();
+    if (gender === "boy") {
+        ctx.fillStyle = "#4a3b32";
+        ctx.fillRect(x + 8, y + 2, 14, 5);
     } else {
-        // ჩახუტების სცენა
-        ctx.fillStyle = "#3498db";
-        ctx.fillRect(girl.x - 10, girl.y, player.width, player.height); // კახა
-        ctx.fillStyle = "#ff69b4";
-        ctx.fillRect(girl.x, girl.y, girl.width, girl.height); // გოგო
-        // შავი თმა გოგოს
         ctx.fillStyle = "#000000";
-        ctx.fillRect(girl.x - 2, girl.y - 5, girl.width + 4, 15);
+        ctx.fillRect(x + 6, y + 2, 18, 6);
+        ctx.fillRect(isLeft ? x + 14 : x + 6, y + 6, 10, 15);
+    }
 
-        // მოგების ტექსტი
+    if (clothing === "normal-boy") {
+        ctx.fillStyle = "#3498db";
+        ctx.fillRect(x + 7, y + 18, 16, 22);
+    } else if (clothing === "suit") {
+        ctx.fillStyle = "#111111";
+        ctx.fillRect(x + 7, y + 18, 16, 22);
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.moveTo(x + 12, y + 18); ctx.lineTo(x + 18, y + 18); ctx.lineTo(x + 15, y + 25);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "red";
+        ctx.fillRect(x + 13, y + 18, 4, 3);
+    } else if (clothing === "normal-girl") {
         ctx.fillStyle = "#ff69b4";
-        ctx.font = "bold 40px Arial";
-        ctx.fillText("You Hugged Her! ❤️", 240, 250);
+        ctx.beginPath();
+        ctx.moveTo(x + 15, y + 18); ctx.lineTo(x + 5, y + 40); ctx.lineTo(x + 25, y + 40);
+        ctx.closePath(); ctx.fill();
+    } else if (clothing === "wedding-dress") {
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.moveTo(x + 15, y + 18); ctx.lineTo(x + 2, y + 42); ctx.lineTo(x + 28, y + 42);
+        ctx.closePath(); ctx.fill();
+
         ctx.fillStyle = "#f1c40f";
-        ctx.font = "24px Arial";
-        ctx.fillText("Congratulations! Kasahistory Complete!", 210, 300);
+        ctx.beginPath();
+        ctx.moveTo(x + 9, y + 2); ctx.lineTo(x + 11, y - 2); ctx.lineTo(x + 15, y + 1);
+        ctx.lineTo(x + 19, y - 2); ctx.lineTo(x + 21, y + 2); ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = "rgba(255,255,255,0.6)";
+        ctx.fillRect(x + 5, y + 8, 4, 25);
+    }
+
+    ctx.strokeStyle = "#333";
+    ctx.lineWidth = 3;
+    let leftLegOffset = 0;
+    let rightLegOffset = 0;
+    if (isWalking) {
+        leftLegOffset = Math.sin(animTimer) * 6;
+        rightLegOffset = -Math.sin(animTimer) * 6;
+    }
+
+    ctx.beginPath(); ctx.moveTo(x + 10, y + 40); ctx.lineTo(x + 10 + leftLegOffset, y + 58); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 20, y + 40); ctx.lineTo(x + 20 + rightLegOffset, y + 58); ctx.stroke();
+
+    ctx.beginPath(); ctx.moveTo(x + 7, y + 22); ctx.lineTo(x + 3, y + 32); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 23, y + 22); ctx.lineTo(x + 27, y + 32); ctx.stroke();
+}
+
+function drawHeart(x, y, size) {
+    ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + size / 4);
+    ctx.quadraticCurveTo(x, y, x + size / 4, y); ctx.quadraticCurveTo(x + size / 2, y, x + size / 2, y + size / 4);
+    ctx.quadraticCurveTo(x + size / 2, y, x + size * 3/4, y); ctx.quadraticCurveTo(x + size, y, x + size, y + size / 4);
+    ctx.quadraticCurveTo(x + size, y + size / 2, x + size * 3/4, y + size * 3/4); ctx.lineTo(x + size / 2, y + size);
+    ctx.lineTo(x + size / 4, y + size * 3/4); ctx.quadraticCurveTo(x, y + size / 2, x, y + size / 4);
+    ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+function draw() {
+    ctx.fillStyle = levelBackgrounds[currentLevel] || "#ffffff";
+    ctx.fillRect(0, 0, 800, 600);
+
+    ctx.fillStyle = "#333"; ctx.font = "bold 18px Arial";
+    ctx.fillText("Level: " + currentLevel + " / 15", 20, 40);
+    ctx.fillText("Hearts 💕: " + score/10, 180, 40);
+    ctx.fillStyle = "#e74c3c"; ctx.fillText("Lives: " + "❤️".repeat(player.lives), 620, 40);
+    ctx.fillStyle = "#d147a3"; ctx.font = "bold 24px Arial"; ctx.fillText("Kasahistory", 340, 40);
+
+    ctx.fillStyle = "#f08080";
+    for (let plat of platforms) ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
+    ctx.fillStyle = "#c0392b";
+    for (let haz of hazards) ctx.fillRect(haz.x, haz.y, haz.width, haz.height);
+
+    ctx.fillStyle = "#ff69b4";
+    for (let coin of coins) if (!coin.collected) drawHeart(coin.x, coin.y, 20);
+
+    if (currentLevel === 15 && !won) {
+        drawHuman(girl.x, girl.y, "girl", false, true, "normal-girl");
+    }
+
+    if (!won && !gameOver) {
+        let isWalking = player.velX !== 0;
+        drawHuman(player.x, player.y, "boy", isWalking, player.direction === "left", "normal-boy");
+    }
+
+    if (gameOver) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.85)"; ctx.fillRect(0, 0, 800, 600);
+        ctx.fillStyle = "#e74c3c"; ctx.font = "bold 50px Arial"; ctx.fillText("GAME OVER 💔", 230, 260);
+        ctx.fillStyle = "white"; ctx.font = "20px Arial"; ctx.fillText("არაუშავს, სცადე თავიდან! დააჭირე 'R' კლავიშს", 190, 320);
+    }
+
+    if (won) {
+        ctx.fillStyle = "#ffe4e1";
+        ctx.fillRect(0, 0, 800, 600);
+
+        for (let p of confetti) {
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, p.size, p.size);
+        }
+
+        ctx.strokeStyle = "rgba(209, 71, 163, 0.3)";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(400, 370, 90, Math.PI, 0, false);
+        ctx.stroke();
+
+        drawHuman(370, 320, "boy", false, false, "suit");
+        drawHuman(405, 323, "girl", false, true, "wedding-dress");
+
+        ctx.fillStyle = "#ff007f"; ctx.font = "bold 55px Arial"; ctx.textAlign = "center";
+        ctx.fillText("SSS MMM ❤️", 400, 140);
+
+        ctx.fillStyle = "#d147a3"; ctx.font = "bold 26px Arial";
+        ctx.fillText("ჩემს შეყვარებულს ვუძღვნი ამ თამაშს! 💍✨", 400, 210);
+
+        ctx.fillStyle = "#555"; ctx.font = "italic 20px Arial";
+        ctx.fillText("...და მათ იცხოვრეს ბედნიერად და ტკბილად", 400, 260);
+
+        ctx.fillStyle = "#2ecc71"; ctx.font = "16px Arial";
+        ctx.fillText("დააჭირე 'R' თავიდან სათამაშოდ", 400, 500);
+        ctx.textAlign = "left";
     }
 }
 
 function gameLoop() {
-    update();
-    draw();
-    requestAnimationFrame(gameLoop);
+    update(); draw(); requestAnimationFrame(gameLoop);
 }
 
 gameLoop();
